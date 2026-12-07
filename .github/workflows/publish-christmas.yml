@@ -1,0 +1,91 @@
+name: Publish Christmas surprise
+
+on:
+  schedule:
+    - cron: '17 5,6,7,8 24 12 *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: christmas-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'danielediscepolo/une-escapade'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Check release date and publish
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(TZ=Europe/Madrid date +%F)" != "2026-12-24" ]]; then
+            echo "Outside the authorized release date. No changes made."
+            exit 0
+          fi
+          if [[ -z "$RELEASE_TOKEN" ]]; then
+            echo "::error::RELEASE_TOKEN is missing."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error
+
+          base = "https://api.github.com/repos/danielediscepolo/une-escapade"
+          site = "https://danielediscepolo.github.io/une-escapade/"
+          headers = {
+              "Authorization": "Bearer " + os.environ["RELEASE_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json",
+          }
+
+          def api(method, suffix="", payload=None, allow_404=False):
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(base + suffix, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      body = response.read()
+                      return json.loads(body) if body else {}
+              except urllib.error.HTTPError as error:
+                  if allow_404 and error.code == 404:
+                      return None
+                  raise RuntimeError(f"GitHub API {method} {suffix}: HTTP {error.code}") from None
+
+          repo = api("GET")
+          if repo.get("full_name") != "danielediscepolo/une-escapade":
+              raise RuntimeError("Unexpected repository")
+          api("GET", "/contents/index.html?ref=main")
+          if repo.get("private"):
+              api("PATCH", payload={"private": False})
+              print("Repository is now public.")
+          else:
+              print("Repository was already public.")
+
+          pages = api("GET", "/pages", allow_404=True)
+          if pages is None:
+              api("POST", "/pages", {"build_type": "legacy", "source": {"branch": "main", "path": "/"}})
+              print("GitHub Pages enabled.")
+          elif pages.get("source") != {"branch": "main", "path": "/"} or pages.get("build_type") != "legacy":
+              api("PUT", "/pages", {"build_type": "legacy", "source": {"branch": "main", "path": "/"}})
+              print("GitHub Pages source updated.")
+          else:
+              print("GitHub Pages already configured.")
+
+          for attempt in range(28):
+              try:
+                  with urllib.request.urlopen(site, timeout=15) as response:
+                      html = response.read().decode("utf-8", errors="replace")
+                      if response.status == 200 and "Palomitina" in html:
+                          print("Website verified:", site)
+                          break
+              except (OSError, urllib.error.URLError):
+                  pass
+              if attempt < 27:
+                  time.sleep(20)
+          else:
+              raise RuntimeError("Website not verified yet; check Pages or allow a later scheduled retry.")
+          PY
