@@ -79,7 +79,7 @@ jobs:
               try:
                   with urllib.request.urlopen(site, timeout=15) as response:
                       html = response.read().decode("utf-8", errors="replace")
-                      if response.status == 200 and "Palomitina" in html:
+                      if response.status == 200 and "Paris, à deux." in html and "14 mars 2027" in html:
                           print("Website verified:", site)
                           break
               except (OSError, urllib.error.URLError):
