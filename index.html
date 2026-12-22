@@ -38,4 +38,31 @@ function render(now){const dt=last?Math.min((now-last)/1000,.065):0;last=now;if(
 if(s.air<.98){ctx.save();ctx.globalAlpha=(1-s.air)*.22;ctx.translate(s.x,s.y-2);ctx.rotate(s.angle);ctx.scale(1,.12);let g=ctx.createRadialGradient(0,0,0,0,0,55);g.addColorStop(0,'#383040');g.addColorStop(1,'rgba(56,48,64,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,55,0,Math.PI*2);ctx.fill();ctx.restore();}
 const flap=1+Math.sin(s.phase*Math.PI*2*2.7)*.055*s.air;sprite(rest,s.x,s.y,174,s.angle,1-s.air,1+Math.sin(s.phase*1.6)*.003);sprite(fly,s.x,s.y,184,s.angle,s.air,flap);requestAnimationFrame(render);}
 requestAnimationFrame(render);
-</script></body></html>
+</script>
+<style>
+.music-dock{position:fixed;z-index:5;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:10px;font:500 12px/1.4 system-ui,sans-serif;color:#fff4e5}
+.music-toggle{display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 15px;border:1px solid #fff4e570;border-radius:28px;background:#303c55a8;backdrop-filter:blur(12px);color:inherit;cursor:pointer;font:inherit;box-shadow:0 3px 20px #20263626}
+.music-toggle:hover{background:#303c55db}.music-toggle:focus-visible,.music-close:focus-visible,.music-link:focus-visible{outline:2px solid #fff4e5;outline-offset:3px}
+.music-panel{width:min(324px,calc(100vw - 32px));padding:10px;background:#303c55ee;border:1px solid #fff4e545;border-radius:12px;box-shadow:0 6px 24px #232b4650}.music-panel[hidden]{display:none}
+.music-header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 2px 8px}.music-title{font:italic 17px Georgia,serif}.music-close{background:transparent;color:inherit;border:0;font:24px/1 system-ui;cursor:pointer;padding:3px 7px}.music-player{height:200px;width:100%;background:#202a3a;border-radius:5px;overflow:hidden}.music-player iframe{display:block;width:100%;height:100%;border:0}.music-note{font-size:10px;opacity:.8;margin:8px 2px 0}.music-link{color:inherit;text-underline-offset:2px}
+</style>
+<aside class="music-dock" aria-label="Musique">
+  <section id="music-panel" class="music-panel" hidden aria-label="Lecteur de musique">
+    <div class="music-header"><span class="music-title">Je veux · Zaz</span><button type="button" class="music-close" id="music-close" aria-label="Fermer et mettre en pause">×</button></div>
+    <div class="music-player"><div id="music-player"></div></div>
+    <p id="music-note" class="music-note" aria-live="polite">Volume doux · Appuie sur lecture. <a class="music-link" href="https://www.youtube.com/watch?v=Z7cuTnbF-2c" target="_blank" rel="noopener noreferrer">Écouter sur YouTube</a></p>
+  </section>
+  <button type="button" class="music-toggle" id="music-toggle" aria-controls="music-panel" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg><span>Un peu de musique</span></button>
+</aside>
+<script>
+(()=>{const panel=document.getElementById('music-panel'),toggle=document.getElementById('music-toggle'),close=document.getElementById('music-close'),note=document.getElementById('music-note');let player=null,loading=false,volumeApplied=false;
+function softVolume(p){try{p.setVolume(15)}catch(e){}}
+function closePanel(){try{if(player&&player.pauseVideo)player.pauseVideo()}catch(e){}panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus()}
+function init(){if(player||loading)return;loading=true;
+window.onYouTubeIframeAPIReady=function(){player=new YT.Player('music-player',{host:'https://www.youtube-nocookie.com',width:'100%',height:'200',videoId:'Z7cuTnbF-2c',playerVars:{autoplay:0,controls:1,playsinline:1,rel:0,origin:location.origin},events:{onReady:e=>{softVolume(e.target);if(panel.hidden)e.target.pauseVideo()},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){if(panel.hidden){e.target.pauseVideo();return}if(!volumeApplied){softVolume(e.target);volumeApplied=true}}},onError:()=>{note.firstChild.textContent='Lecture indisponible ici. '}}})};
+if(window.YT&&YT.Player){window.onYouTubeIframeAPIReady();return}
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';tag.async=true;tag.onerror=()=>{loading=false;note.firstChild.textContent='Lecture indisponible ici. '};document.head.appendChild(tag)}
+toggle.addEventListener('click',()=>{if(!panel.hidden){closePanel();return}panel.hidden=false;toggle.setAttribute('aria-expanded','true');init()});close.addEventListener('click',closePanel);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closePanel()});
+})();
+</script>
+</body></html>
